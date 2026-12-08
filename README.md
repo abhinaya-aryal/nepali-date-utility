@@ -57,32 +57,19 @@ diffDays(nextWeek, bs); // 7
 
 ## React Usage (`nepali-date-utility/react`)
 
-If you use Tailwind CSS, include the package in your Tailwind config:
-
-```js
-// tailwind.config.js
-content: [
-  "./src/**/*.{js,ts,jsx,tsx}",
-  "./node_modules/nepali-date-utility/**/*.{js,ts,jsx,tsx}",
-]
-```
-
-Or with Tailwind v4 / Vite in your main stylesheet:
-
-```css
-@source "../node_modules/nepali-date-utility";
-```
+Import the optional standalone stylesheet once in your app entry (no Tailwind CSS required):
 
 ```tsx
 import { useState } from "react";
 import { type BSDate, formatBS, bsToAD } from "nepali-date-utility";
 import { NepaliDatePicker } from "nepali-date-utility/react";
+import "nepali-date-utility/styles.css";
 
 export function App() {
   const [date, setDate] = useState<BSDate | null>(null);
 
   return (
-    <div className="p-4">
+    <div>
       <NepaliDatePicker
         value={date}
         onChange={setDate}
@@ -93,7 +80,7 @@ export function App() {
       />
 
       {date && (
-        <p className="mt-4">
+        <p>
           BS: {formatBS(date)} | AD: {bsToAD(date).toDateString()}
         </p>
       )}
@@ -101,6 +88,12 @@ export function App() {
   );
 }
 ```
+
+### Styling & Customization
+
+- **Low-specificity defaults**: `nepali-date-utility/styles.css` uses single-class selectors with `:where(...)` state modifiers `(0, 1, 0)`, so it beats CSS resets/Tailwind Preflight while still letting custom classes and Tailwind utilities passed via `classNames` override cleanly when imported before your app stylesheet.
+- **CSS variables**: Theme colors, spacing, and radii with `--ndp-accent`, `--ndp-bg`, `--ndp-text`, `--ndp-border`, `--ndp-radius`, `--ndp-ring`, etc.
+- **Fully headless / Tailwind-only**: Skip importing `styles.css` (or pass `unstyled`) and style every slot via `classNames` or `data-selected` / `data-today` / `data-disabled` attributes.
 
 ### Headless Hook (`useCalendar`)
 
@@ -155,8 +148,10 @@ const { viewDate, weeks, canGoPrev, canGoNext, goToPrevMonth, goToNextMonth } =
 | `disabled` / `readOnly` / `required` | `boolean` | `false` | Standard form input states |
 | `id` / `name` / `placeholder` | `string` | — | Standard input attributes |
 | `position` | `"bottom" \| "top" \| "auto"` | `"bottom"` | Popup placement |
+| `portal` | `boolean` | `true` | Render popup in a React portal (`false` for inline / focus-trapped modals) |
+| `portalContainer` | `HTMLElement \| null` | `document.body` | Custom portal target (e.g. inside a native `<dialog>`) |
 | `open` / `onOpenChange` | `boolean` / `(open: boolean) => void` | — | Controlled popup visibility |
-| `unstyled` | `boolean` | `false` | Disable default Tailwind classes |
+| `unstyled` | `boolean` | `false` | Disable default `ndp-*` classes |
 | `className` | `string` | — | Class name for root wrapper |
 | `classNames` | `DatePickerClassNames` | — | Slot classes (`root`, `input`, `popup`, `calendar`, `header`, `day`, `selectedDay`, `today`, `disabledDay`, etc.) |
 

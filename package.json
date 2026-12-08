@@ -4,7 +4,9 @@
   "version": "2.0.0",
   "description": "Zero-dependency Nepali Bikram Sambat (BS) date library with accessible React DatePicker components",
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": [
+    "*.css"
+  ],
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -23,7 +25,8 @@
       "types": "./dist/react/index.d.ts",
       "import": "./dist/react/index.js",
       "require": "./dist/react/index.cjs"
-    }
+    },
+    "./styles.css": "./dist/styles.css"
   },
   "files": [
     "dist"
@@ -46,7 +49,6 @@
     "bs",
     "calendar",
     "react",
-    "tailwindcss",
     "nepali-date",
     "nepali-date-utility"
   ],
@@ -60,9 +62,6 @@
     "url": "https://github.com/abhinaya-aryal/nepali-date-utility/issues"
   },
   "license": "MIT",
-  "dependencies": {
-    "@floating-ui/react": "^0.27.20"
-  },
   "peerDependencies": {
     "react": ">=17.0.0",
     "react-dom": ">=17.0.0"
@@ -81,6 +80,7 @@
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.13",
     "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
     "eslint": "^10.15.0",
     "eslint-plugin-react-hooks": "^7.1.1",
@@ -93,5 +93,8 @@
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.74.0",
     "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@floating-ui/react-dom": "^2.1.9"
   }
 }

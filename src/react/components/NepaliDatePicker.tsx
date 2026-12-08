@@ -1,18 +1,21 @@
 import { forwardRef, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   autoUpdate,
   autoPlacement,
   flip,
   offset,
   shift,
-  useDismiss,
   useFloating,
-  useInteractions,
-  FloatingPortal,
-} from "@floating-ui/react";
+} from "@floating-ui/react-dom";
 import type { BSDate } from "../../core/types";
 import { todayBS } from "../../core/converter";
-import { isDateInRange, isValidBSDate } from "../../core/compare";
+import {
+  isAfter,
+  isBefore,
+  isDateInRange,
+  isValidBSDate,
+} from "../../core/compare";
 import { parseBS } from "../../core/formatter";
 import { cn } from "../cn";
 import { Calendar } from "./Calendar";
@@ -42,6 +45,8 @@ export const NepaliDatePicker = forwardRef<
     "aria-label": ariaLabel,
     "aria-labelledby": ariaLabelledBy,
     position = "bottom",
+    portal = true,
+    portalContainer,
     open: controlledOpen,
     onOpenChange,
     unstyled = false,
@@ -63,7 +68,14 @@ export const NepaliDatePicker = forwardRef<
 
   const [viewDate, setViewDate] = useState<BSDate>(() => {
     if (selectedDate && isValidBSDate(selectedDate)) return selectedDate;
-    return todayBS();
+    const today = todayBS();
+    if (minDate && isValidBSDate(minDate) && isBefore(today, minDate)) {
+      return minDate;
+    }
+    if (maxDate && isValidBSDate(maxDate) && isAfter(today, maxDate)) {
+      return maxDate;
+    }
+    return today;
   });
 
   const setOpen = (next: boolean) => {
@@ -103,18 +115,41 @@ export const NepaliDatePicker = forwardRef<
   const {
     refs,
     floatingStyles,
-    context,
     placement: finalPlacement,
+    isPositioned,
   } = useFloating({
     open: isOpen,
-    onOpenChange: setOpen,
     placement,
     middleware,
     whileElementsMounted: autoUpdate,
   });
 
-  const dismiss = useDismiss(context);
-  const { getFloatingProps } = useInteractions([dismiss]);
+  // Close popup on outside click or Escape key
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const handlePointerDown = (e: MouseEvent) => {
+      const target = e.target as Node;
+      const refEl = refs.reference.current;
+      const floatEl = refs.floating.current;
+      if (refEl instanceof Node && refEl.contains(target)) return;
+      if (floatEl && floatEl.contains(target)) return;
+      setOpen(false);
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isOpen, refs.reference, refs.floating]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const commitDate = (next: BSDate | null) => {
     if (!isControlledValue) {
@@ -154,18 +189,57 @@ export const NepaliDatePicker = forwardRef<
     }
   };
 
+  const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter") {
+      if (isOpen) {
+        e.preventDefault();
+        setOpen(false);
+      }
+    } else if (e.key === "ArrowDown" && !isOpen && !disabled && !readOnly) {
+      e.preventDefault();
+      setOpen(true);
+    }
+  };
+
   const showClear = clearable && Boolean(selectedDate) && !disabled && !readOnly;
+
+  const popupNode = isOpen ? (
+    <div
+      ref={refs.setFloating}
+      role="dialog"
+      aria-modal="false"
+      aria-label="Choose date"
+      style={{
+        ...floatingStyles,
+        zIndex: 9999,
+        visibility: isPositioned ? "visible" : "hidden",
+      }}
+      data-placement={finalPlacement}
+      data-positioned={isPositioned ? "" : undefined}
+      className={cn(!unstyled && "ndp-popup", classNames?.popup)}
+    >
+      <Calendar
+        value={selectedDate}
+        viewDate={viewDate}
+        onSelect={handleDateSelect}
+        onViewDateChange={setViewDate}
+        minDate={minDate}
+        maxDate={maxDate}
+        locale={locale}
+        unstyled={unstyled}
+        classNames={classNames}
+      />
+    </div>
+  ) : null;
 
   return (
     <div
       ref={refs.setReference}
-      className={cn(
-        !unstyled && "relative inline-block",
-        classNames?.root,
-        className,
-      )}
+      className={cn(!unstyled && "ndp-root", classNames?.root, className)}
     >
-      <div className={cn(!unstyled && "relative", classNames?.inputWrapper)}>
+      <div
+        className={cn(!unstyled && "ndp-input-wrapper", classNames?.inputWrapper)}
+      >
         <DateInput
           ref={ref}
           id={id}
@@ -174,6 +248,7 @@ export const NepaliDatePicker = forwardRef<
           onChange={handleInputChange}
           onClick={handleInputFocus}
           onFocus={handleInputFocus}
+          onKeyDown={handleInputKeyDown}
           placeholder={placeholder}
           disabled={disabled}
           readOnly={readOnly}
@@ -185,29 +260,18 @@ export const NepaliDatePicker = forwardRef<
           aria-labelledby={ariaLabelledBy}
           aria-expanded={isOpen}
           aria-haspopup="dialog"
-          className={cn(
-            !unstyled &&
-              "px-3 py-2 rounded-md shadow-sm block w-full border border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed",
-            !unstyled && (showClear ? "pr-16" : "pr-10"),
-            classNames?.input,
-          )}
+          data-clearable={showClear ? "true" : undefined}
+          className={cn(!unstyled && "ndp-input", classNames?.input)}
         />
 
-        <div
-          className={
-            unstyled
-              ? undefined
-              : "absolute inset-y-0 right-0 pr-2 flex items-center gap-1"
-          }
-        >
+        <div className={unstyled ? undefined : "ndp-actions"}>
           {showClear && (
             <button
               type="button"
               onClick={handleClear}
               aria-label="Clear date"
               className={cn(
-                !unstyled &&
-                  "p-1 text-gray-400 hover:text-gray-600 cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-500 rounded",
+                !unstyled && "ndp-clear-button",
                 classNames?.clearButton,
               )}
             >
@@ -215,7 +279,7 @@ export const NepaliDatePicker = forwardRef<
                 xmlns="http://www.w3.org/2000/svg"
                 viewBox="0 0 20 20"
                 fill="currentColor"
-                className={unstyled ? undefined : "w-4 h-4"}
+                className={unstyled ? undefined : "ndp-icon-sm"}
                 aria-hidden="true"
               >
                 <path d="M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z" />
@@ -231,8 +295,7 @@ export const NepaliDatePicker = forwardRef<
             aria-expanded={isOpen}
             aria-haspopup="dialog"
             className={cn(
-              !unstyled &&
-                "p-1 text-gray-600 cursor-pointer hover:text-gray-800 disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-indigo-500 rounded",
+              !unstyled && "ndp-toggle-button",
               classNames?.toggleButton,
             )}
           >
@@ -240,7 +303,7 @@ export const NepaliDatePicker = forwardRef<
               xmlns="http://www.w3.org/2000/svg"
               viewBox="0 0 20 20"
               fill="currentColor"
-              className={unstyled ? undefined : "w-5 h-5"}
+              className={unstyled ? undefined : "ndp-icon"}
               aria-hidden="true"
             >
               <path
@@ -253,35 +316,10 @@ export const NepaliDatePicker = forwardRef<
         </div>
       </div>
 
-      {isOpen && (
-        <FloatingPortal>
-          <div
-            ref={refs.setFloating}
-            role="dialog"
-            aria-modal="false"
-            aria-label="Choose date"
-            style={{ ...floatingStyles, zIndex: 9999 }}
-            data-placement={finalPlacement}
-            className={cn(
-              !unstyled && "w-72 bg-white rounded-md shadow-lg",
-              classNames?.popup,
-            )}
-            {...getFloatingProps()}
-          >
-            <Calendar
-              value={selectedDate}
-              viewDate={viewDate}
-              onSelect={handleDateSelect}
-              onViewDateChange={setViewDate}
-              minDate={minDate}
-              maxDate={maxDate}
-              locale={locale}
-              unstyled={unstyled}
-              classNames={classNames}
-            />
-          </div>
-        </FloatingPortal>
-      )}
+      {popupNode &&
+        (portal && typeof document !== "undefined"
+          ? createPortal(popupNode, portalContainer ?? document.body)
+          : popupNode)}
     </div>
   );
 });

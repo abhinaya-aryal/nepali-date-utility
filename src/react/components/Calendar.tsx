@@ -131,7 +131,7 @@ export const Calendar: React.FC<CalendarProps> = ({
   return (
     <div
       className={cn(
-        !unstyled && "border border-gray-200 shadow-lg rounded-md bg-white",
+        !unstyled && "ndp-calendar",
         classNames?.calendar,
         className,
       )}
@@ -139,6 +139,8 @@ export const Calendar: React.FC<CalendarProps> = ({
       <MonthNavigation
         viewDate={viewDate}
         locale={locale}
+        minDate={minDate}
+        maxDate={maxDate}
         canGoPrev={canGoPrev}
         canGoNext={canGoNext}
         onPrevMonth={goToPrevMonth}
@@ -153,14 +155,11 @@ export const Calendar: React.FC<CalendarProps> = ({
         ref={gridRef}
         role="grid"
         aria-label={gridLabel}
-        className={cn(!unstyled && "p-2", classNames?.grid)}
+        className={cn(!unstyled && "ndp-grid", classNames?.grid)}
       >
         <div
           role="row"
-          className={cn(
-            !unstyled && "grid grid-cols-7 gap-1 mb-1",
-            classNames?.weekdayRow,
-          )}
+          className={cn(!unstyled && "ndp-weekday-row", classNames?.weekdayRow)}
         >
           {dayNames.map((day, idx) => (
             <div
@@ -168,23 +167,20 @@ export const Calendar: React.FC<CalendarProps> = ({
               role="columnheader"
               aria-label={day}
               data-weekday={idx}
-              className={cn(
-                !unstyled &&
-                  "h-8 w-8 flex items-center justify-center text-xs text-gray-500 font-medium",
-                classNames?.weekday,
-              )}
+              data-weekend={idx === 6 ? "" : undefined}
+              className={cn(!unstyled && "ndp-weekday", classNames?.weekday)}
             >
               {day}
             </div>
           ))}
         </div>
 
-        <div className={unstyled ? undefined : "space-y-1"}>
+        <div className={unstyled ? undefined : "ndp-weeks"}>
           {weeks.map((week, rowIdx) => (
             <div
               key={`week-${rowIdx}`}
               role="row"
-              className={unstyled ? undefined : "grid grid-cols-7 gap-1"}
+              className={unstyled ? undefined : "ndp-week"}
             >
               {week.map((cell, colIdx) => {
                 if (!cell) {
@@ -193,51 +189,54 @@ export const Calendar: React.FC<CalendarProps> = ({
                       key={`empty-${rowIdx}-${colIdx}`}
                       role="gridcell"
                       aria-disabled="true"
-                      className={unstyled ? undefined : "h-8 w-8"}
+                      className={unstyled ? undefined : "ndp-day-empty"}
                     />
                   );
                 }
 
-                const { date, isSelected, isToday, isDisabled } = cell;
+                const { date, isSelected, isToday, isDisabled, isOutsideMonth } =
+                  cell;
                 const dateKey = `${date.year}-${date.month}-${date.day}`;
+
+                if (isOutsideMonth) {
+                  return (
+                    <div
+                      key={dateKey}
+                      role="gridcell"
+                      aria-disabled="true"
+                      data-outside=""
+                      className={cn(
+                        !unstyled && "ndp-day-outside",
+                        classNames?.outsideDay,
+                      )}
+                    >
+                      {locale === "ne"
+                        ? toNepaliDigits(date.day)
+                        : date.day}
+                    </div>
+                  );
+                }
 
                 return (
                   <div key={dateKey} role="gridcell">
                     <button
                       type="button"
                       data-bs-date={dateKey}
+                      data-selected={isSelected ? "" : undefined}
+                      data-today={isToday ? "" : undefined}
+                      data-disabled={isDisabled ? "" : undefined}
+                      data-weekend={colIdx === 6 ? "" : undefined}
                       disabled={isDisabled}
                       onClick={() => selectDate(date)}
                       onKeyDown={(e) => handleDayKeyDown(e, date, colIdx)}
                       aria-selected={isSelected}
                       aria-current={isToday ? "date" : undefined}
                       className={cn(
-                        !unstyled &&
-                          "relative h-8 w-8 flex items-center justify-center text-sm font-medium rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500",
-                        !unstyled &&
-                          !isSelected &&
-                          !isDisabled &&
-                          "text-gray-800 cursor-pointer hover:bg-gray-200",
+                        !unstyled && "ndp-day",
                         classNames?.day,
-                        isToday &&
-                          !isSelected &&
-                          cn(
-                            !unstyled &&
-                              "text-indigo-600 border-2 border-indigo-600 font-bold",
-                            classNames?.today,
-                          ),
-                        isSelected &&
-                          cn(
-                            !unstyled &&
-                              "bg-indigo-600 text-white hover:bg-indigo-700 cursor-pointer",
-                            classNames?.selectedDay,
-                          ),
-                        isDisabled &&
-                          cn(
-                            !unstyled &&
-                              "opacity-40 cursor-not-allowed hover:bg-transparent",
-                            classNames?.disabledDay,
-                          ),
+                        isToday && !isSelected && classNames?.today,
+                        isSelected && classNames?.selectedDay,
+                        isDisabled && classNames?.disabledDay,
                       )}
                     >
                       {locale === "ne"

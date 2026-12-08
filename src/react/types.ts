@@ -13,6 +13,7 @@ export interface DatePickerClassNames {
   weekday?: string;
   grid?: string;
   day?: string;
+  outsideDay?: string;
   selectedDay?: string;
   today?: string;
   disabledDay?: string;
@@ -23,6 +24,7 @@ export interface CalendarDay {
   isSelected: boolean;
   isToday: boolean;
   isDisabled: boolean;
+  isOutsideMonth: boolean;
 }
 
 export interface UseCalendarOptions {
@@ -52,6 +54,8 @@ export interface UseCalendarReturn {
 export interface MonthNavigationProps {
   viewDate: BSDate;
   locale?: Locale;
+  minDate?: BSDate;
+  maxDate?: BSDate;
   canGoPrev?: boolean;
   canGoNext?: boolean;
   onPrevMonth: () => void;
@@ -81,6 +85,7 @@ export interface CalendarProps {
     | "weekday"
     | "grid"
     | "day"
+    | "outsideDay"
     | "selectedDay"
     | "today"
     | "disabledDay"
@@ -95,6 +100,7 @@ export interface DateInputProps {
   onClick?: () => void;
   onFocus?: () => void;
   onBlur?: () => void;
+  onKeyDown?: (e: React.KeyboardEvent<HTMLInputElement>) => void;
   placeholder?: string;
   disabled?: boolean;
   readOnly?: boolean;
@@ -107,6 +113,7 @@ export interface DateInputProps {
   "aria-labelledby"?: string;
   "aria-expanded"?: boolean;
   "aria-haspopup"?: "dialog";
+  "data-clearable"?: "true";
 }
 
 export interface NepaliDatePickerProps {
@@ -142,12 +149,16 @@ export interface NepaliDatePickerProps {
 
   /** Popup placement preference (default: "bottom") */
   position?: "bottom" | "top" | "auto";
+  /** Render the calendar popup in a React portal (default: true). Set to false inside focus-trapped modals if needed. */
+  portal?: boolean;
+  /** Custom DOM container for the portal (default: document.body). Useful inside native <dialog> elements. */
+  portalContainer?: HTMLElement | null;
   /** Controlled open state */
   open?: boolean;
   /** Called when popup open state changes */
   onOpenChange?: (open: boolean) => void;
 
-  /** Disable default Tailwind classes for full custom styling */
+  /** Disable default `ndp-*` classes for full custom styling */
   unstyled?: boolean;
   /** Class name applied to the root wrapper */
   className?: string;

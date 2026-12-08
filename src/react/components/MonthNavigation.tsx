@@ -1,10 +1,11 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   BS_MONTHS_EN,
   BS_MONTHS_NE,
   MIN_BS_YEAR,
   MAX_BS_YEAR,
 } from "../../core/calendar-data";
+import { isValidBSDate } from "../../core/compare";
 import { toNepaliDigits } from "../../core/formatter";
 import { cn } from "../cn";
 import type { MonthNavigationProps } from "../types";
@@ -12,6 +13,8 @@ import type { MonthNavigationProps } from "../types";
 export const MonthNavigation: React.FC<MonthNavigationProps> = ({
   viewDate,
   locale = "en",
+  minDate,
+  maxDate,
   canGoPrev = viewDate.year > MIN_BS_YEAR || viewDate.month > 1,
   canGoNext = viewDate.year < MAX_BS_YEAR || viewDate.month < 12,
   onPrevMonth,
@@ -22,37 +25,112 @@ export const MonthNavigation: React.FC<MonthNavigationProps> = ({
   className,
 }) => {
   const [openMenu, setOpenMenu] = useState<"month" | "year" | null>(null);
+  const selectorsRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   const monthNames = locale === "ne" ? BS_MONTHS_NE : BS_MONTHS_EN;
+
+  const minYear =
+    minDate && isValidBSDate(minDate)
+      ? Math.max(MIN_BS_YEAR, minDate.year)
+      : MIN_BS_YEAR;
+  const maxYear =
+    maxDate && isValidBSDate(maxDate)
+      ? Math.min(MAX_BS_YEAR, maxDate.year)
+      : MAX_BS_YEAR;
+
   const yearOptions = useMemo(
     () =>
       Array.from(
-        { length: MAX_BS_YEAR - MIN_BS_YEAR + 1 },
-        (_, i) => MIN_BS_YEAR + i,
+        { length: Math.max(0, maxYear - minYear + 1) },
+        (_, i) => minYear + i,
       ),
-    [],
+    [minYear, maxYear],
   );
 
-  const navBtnClass = unstyled
-    ? undefined
-    : "p-1 rounded-md hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent";
+  // Scroll the currently selected option into the middle of the open menu
+  // without scrolling the outer page.
+  useEffect(() => {
+    if (!openMenu || !menuRef.current) return;
+    const menu = menuRef.current;
+    const selected = menu.querySelector<HTMLElement>("[data-selected]");
+    if (selected) {
+      const targetTop =
+        selected.offsetTop - menu.clientHeight / 2 + selected.offsetHeight / 2;
+      menu.scrollTop = Math.max(0, targetTop);
+    }
+  }, [openMenu]);
 
-  const triggerBtnClass = unstyled
-    ? undefined
-    : "px-2 py-1 rounded-md hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium";
+  // Close open dropdown on outside click or Escape key (without dismissing parent dialog).
+  useEffect(() => {
+    if (!openMenu) return;
 
-  const menuClass = unstyled
-    ? undefined
-    : "absolute z-10 mt-1 w-max bg-white shadow-lg max-h-60 rounded-md py-1 text-sm ring-1 ring-black/10 overflow-auto";
+    const handlePointerDown = (e: MouseEvent) => {
+      if (
+        selectorsRef.current &&
+        !selectorsRef.current.contains(e.target as Node)
+      ) {
+        setOpenMenu(null);
+      }
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        setOpenMenu(null);
+      }
+    };
+
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown, true);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown, true);
+    };
+  }, [openMenu]);
+
+  const isMonthDisabled = (monthNumber: number): boolean => {
+    if (minDate && isValidBSDate(minDate)) {
+      if (
+        viewDate.year < minDate.year ||
+        (viewDate.year === minDate.year && monthNumber < minDate.month)
+      ) {
+        return true;
+      }
+    }
+    if (maxDate && isValidBSDate(maxDate)) {
+      if (
+        viewDate.year > maxDate.year ||
+        (viewDate.year === maxDate.year && monthNumber > maxDate.month)
+      ) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  const navBtnClass = unstyled ? undefined : "ndp-nav-button";
+  const triggerBtnClass = unstyled ? undefined : "ndp-select-trigger";
+  const menuClass = unstyled ? undefined : "ndp-select-menu";
+
+  const chevronIcon = (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 20 20"
+      fill="currentColor"
+      className={unstyled ? undefined : "ndp-chevron"}
+      aria-hidden="true"
+    >
+      <path
+        fillRule="evenodd"
+        d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
+        clipRule="evenodd"
+      />
+    </svg>
+  );
 
   return (
-    <div
-      className={cn(
-        !unstyled &&
-          "flex items-center justify-between p-2 border-b border-gray-200",
-        className,
-      )}
-    >
+    <div className={cn(!unstyled && "ndp-header", className)}>
       <button
         type="button"
         onClick={onPrevMonth}
@@ -64,7 +142,7 @@ export const MonthNavigation: React.FC<MonthNavigationProps> = ({
           xmlns="http://www.w3.org/2000/svg"
           viewBox="0 0 20 20"
           fill="currentColor"
-          className={unstyled ? undefined : "w-5 h-5"}
+          className={unstyled ? undefined : "ndp-icon"}
           aria-hidden="true"
         >
           <path
@@ -75,8 +153,11 @@ export const MonthNavigation: React.FC<MonthNavigationProps> = ({
         </svg>
       </button>
 
-      <div className={unstyled ? undefined : "flex items-center space-x-1"}>
-        <div className={unstyled ? undefined : "relative"}>
+      <div
+        ref={selectorsRef}
+        className={unstyled ? undefined : "ndp-header-selectors"}
+      >
+        <div className={unstyled ? undefined : "ndp-select-wrapper"}>
           <button
             type="button"
             onClick={() =>
@@ -86,34 +167,52 @@ export const MonthNavigation: React.FC<MonthNavigationProps> = ({
             aria-haspopup="listbox"
             className={triggerBtnClass}
           >
-            {monthNames[viewDate.month - 1]}
+            <span>{monthNames[viewDate.month - 1]}</span>
+            {chevronIcon}
           </button>
 
           {openMenu === "month" && (
-            <div role="listbox" aria-label="Select month" className={menuClass}>
+            <div
+              ref={menuRef}
+              role="listbox"
+              aria-label="Select month"
+              className={menuClass}
+            >
               {monthNames.map((month, index) => {
-                const isSelected = viewDate.month === index + 1;
+                const monthNumber = index + 1;
+                const isSelected = viewDate.month === monthNumber;
+                const disabled = isMonthDisabled(monthNumber);
                 return (
                   <button
                     key={month}
                     type="button"
                     role="option"
+                    disabled={disabled}
                     aria-selected={isSelected}
+                    data-selected={isSelected ? "" : undefined}
                     onClick={() => {
-                      onSelectMonth(index + 1);
+                      if (disabled) return;
+                      onSelectMonth(monthNumber);
                       setOpenMenu(null);
                     }}
-                    className={
-                      unstyled
-                        ? undefined
-                        : cn(
-                            "block w-full text-left cursor-pointer select-none py-1.5 pl-3 pr-8 hover:bg-indigo-100 font-medium",
-                            isSelected &&
-                              "bg-indigo-600 text-white hover:bg-indigo-600",
-                          )
-                    }
+                    className={unstyled ? undefined : "ndp-select-option"}
                   >
-                    {month}
+                    <span>{month}</span>
+                    {isSelected && !unstyled && (
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        viewBox="0 0 20 20"
+                        fill="currentColor"
+                        className="ndp-option-check"
+                        aria-hidden="true"
+                      >
+                        <path
+                          fillRule="evenodd"
+                          d="M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.05-.143z"
+                          clipRule="evenodd"
+                        />
+                      </svg>
+                    )}
                   </button>
                 );
               })}
@@ -121,7 +220,7 @@ export const MonthNavigation: React.FC<MonthNavigationProps> = ({
           )}
         </div>
 
-        <div className={unstyled ? undefined : "relative"}>
+        <div className={unstyled ? undefined : "ndp-select-wrapper"}>
           <button
             type="button"
             onClick={() =>
@@ -131,11 +230,20 @@ export const MonthNavigation: React.FC<MonthNavigationProps> = ({
             aria-haspopup="listbox"
             className={triggerBtnClass}
           >
-            {locale === "ne" ? toNepaliDigits(viewDate.year) : viewDate.year}
+            <span>
+              {locale === "ne" ? toNepaliDigits(viewDate.year) : viewDate.year}
+            </span>
+            {chevronIcon}
           </button>
 
           {openMenu === "year" && (
-            <div role="listbox" aria-label="Select year" className={menuClass}>
+            <div
+              ref={menuRef}
+              role="listbox"
+              aria-label="Select year"
+              data-align="end"
+              className={menuClass}
+            >
               {yearOptions.map((year) => {
                 const isSelected = viewDate.year === year;
                 return (
@@ -144,21 +252,31 @@ export const MonthNavigation: React.FC<MonthNavigationProps> = ({
                     type="button"
                     role="option"
                     aria-selected={isSelected}
+                    data-selected={isSelected ? "" : undefined}
                     onClick={() => {
                       onSelectYear(year);
                       setOpenMenu(null);
                     }}
-                    className={
-                      unstyled
-                        ? undefined
-                        : cn(
-                            "block w-full text-left cursor-pointer select-none py-1.5 pl-3 pr-8 hover:bg-indigo-100",
-                            isSelected &&
-                              "bg-indigo-600 text-white hover:bg-indigo-600",
-                          )
-                    }
+                    className={unstyled ? undefined : "ndp-select-option"}
                   >
-                    {locale === "ne" ? toNepaliDigits(year) : year}
+                    <span>
+                      {locale === "ne" ? toNepaliDigits(year) : year}
+                    </span>
+                    {isSelected && !unstyled && (
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        viewBox="0 0 20 20"
+                        fill="currentColor"
+                        className="ndp-option-check"
+                        aria-hidden="true"
+                      >
+                        <path
+                          fillRule="evenodd"
+                          d="M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.05-.143z"
+                          clipRule="evenodd"
+                        />
+                      </svg>
+                    )}
                   </button>
                 );
               })}
@@ -178,7 +296,7 @@ export const MonthNavigation: React.FC<MonthNavigationProps> = ({
           xmlns="http://www.w3.org/2000/svg"
           viewBox="0 0 20 20"
           fill="currentColor"
-          className={unstyled ? undefined : "w-5 h-5"}
+          className={unstyled ? undefined : "ndp-icon"}
           aria-hidden="true"
         >
           <path

@@ -1,3 +1,4 @@
+import { copyFile } from "node:fs/promises";
 import { defineConfig } from "tsup";
 
 export default defineConfig({
@@ -19,5 +20,8 @@ export default defineConfig({
     options.banner = {
       js: "// nepali-date-utility — Nepali Bikram Sambat date library & React components",
     };
+  },
+  async onSuccess() {
+    await copyFile("src/react/styles.css", "dist/styles.css");
   },
 });

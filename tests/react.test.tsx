@@ -39,6 +39,25 @@ describe("NepaliDatePicker", () => {
     expect(dialog()).toBeNull();
   });
 
+  it("supports portal={false} and custom portalContainer for modals", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<NepaliDatePicker portal={false} />);
+
+    await user.click(screen.getByRole("textbox"));
+    const popup = dialog();
+    expect(popup).not.toBeNull();
+    expect(container.contains(popup)).toBe(true);
+
+    cleanup();
+
+    const modalEl = document.createElement("div");
+    document.body.appendChild(modalEl);
+    render(<NepaliDatePicker portalContainer={modalEl} />);
+    await user.click(screen.getByRole("textbox"));
+    expect(modalEl.contains(dialog())).toBe(true);
+    modalEl.remove();
+  });
+
   it("supports uncontrolled defaultValue, clearable, and ref forwarding", async () => {
     const ref = createRef<HTMLInputElement>();
     const onChange = vi.fn();
@@ -96,7 +115,84 @@ describe("NepaliDatePicker", () => {
     expect(onChange).toHaveBeenCalledWith({ year: 2082, month: 1, day: 15 });
   });
 
-  it("supports unstyled mode and classNames slots without Tailwind defaults", async () => {
+  it("applies semantic ndp-* classes and data-* state attributes by default", async () => {
+    const user = userEvent.setup();
+    render(
+      <NepaliDatePicker
+        value={{ year: 2082, month: 1, day: 15 }}
+        minDate={{ year: 2082, month: 1, day: 10 }}
+      />,
+    );
+
+    const input = screen.getByRole("textbox");
+    expect(input).toHaveClass("ndp-input");
+
+    await user.click(input);
+    expect(dialog()).toHaveClass("ndp-popup");
+
+    const day15 = screen.getByRole("button", { name: "15" });
+    expect(day15).toHaveClass("ndp-day");
+    expect(day15).toHaveAttribute("data-selected", "");
+
+    const day5 = screen.getByRole("button", { name: "5" });
+    expect(day5).toHaveAttribute("data-disabled", "");
+  });
+
+  it("allows editing/backspacing in DateInput without rewriting mid-keystroke and reverts invalid text on blur", async () => {
+    const onChange = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <>
+        <NepaliDatePicker
+          defaultValue={{ year: 2082, month: 1, day: 15 }}
+          onChange={onChange}
+        />
+        <button type="button">outside</button>
+      </>,
+    );
+
+    const input = screen.getByRole("textbox");
+    await user.click(input);
+    // Backspace "5" -> "2082-01-1" (must NOT immediately jump to "2082-01-01")
+    await user.keyboard("{Backspace}");
+    expect(input).toHaveValue("2082-01-1");
+
+    // Finish typing "8" -> "2082-01-18"
+    await user.keyboard("8");
+    expect(input).toHaveValue("2082-01-18");
+    expect(onChange).toHaveBeenLastCalledWith({ year: 2082, month: 1, day: 18 });
+
+    // Type garbage and blur -> reverts to last committed date
+    await user.clear(input);
+    await user.type(input, "not-a-date");
+    await user.click(screen.getByRole("button", { name: "outside" }));
+    expect(input).toHaveValue("2082-01-18");
+  });
+
+  it("clamps initial calendar view into minDate..maxDate and respects Escape on month/year dropdowns", async () => {
+    const user = userEvent.setup();
+    render(
+      <NepaliDatePicker
+        minDate={{ year: 2082, month: 1, day: 1 }}
+        maxDate={{ year: 2082, month: 1, day: 31 }}
+      />,
+    );
+
+    await user.click(screen.getByRole("textbox"));
+    expect(screen.getByRole("button", { name: "Baishakh" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "2082" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Previous month")).toBeDisabled();
+    expect(screen.getByLabelText("Next month")).toBeDisabled();
+
+    // Open month dropdown, Escape closes ONLY the dropdown, not the dialog
+    await user.click(screen.getByRole("button", { name: "Baishakh" }));
+    expect(screen.getByRole("listbox", { name: "Select month" })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(dialog()).not.toBeNull();
+  });
+
+  it("supports unstyled mode and classNames slots without default classes", async () => {
     const user = userEvent.setup();
     render(
       <NepaliDatePicker
